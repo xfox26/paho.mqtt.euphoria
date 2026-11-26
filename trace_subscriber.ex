@@ -1,79 +1,87 @@
 include paho-mqtt3c.e
-include std/os.e
 include std/text.e
 include std/io.e
 
-MQTTClient_setTraceLevel(MQTTCLIENT_TRACE_MAXIMUM)
-MQTTClient_setTraceCallback(routine_id("trace_callback"))
-
-atom trace_fn = open("trace.txt", "w")
+-- Open trace log file BEFORE registering the trace callback
+integer trace_fn = open("trace.txt", "w")
+if trace_fn = -1 then
+	puts(2, "Error opening trace.txt for writing\n")
+	abort(1)
+end if
 
 procedure trace_callback(atom level, sequence message)
-	puts(trace_fn, sprint(level) &": "& message &"\n")
+	puts(trace_fn, sprint(level) & ": " & message & "\n")
 	flush(trace_fn)
 end procedure
+
+MQTTClient_setTraceLevel(MQTTCLIENT_TRACE_MAXIMUM)
+MQTTClient_setTraceCallback(routine_id("trace_callback"))
 
 atom ret
 
 MQTTClient_global_init()
 
---on message arrived
-function message_arrived(sequence topicName, sequence message)
-	puts(1, "topic:    "& topicName &"\n")
-	puts(1, "message:  "& message[MA_PAYLOAD] &"\n")
-	puts(1, "qos:      "& sprint(message[MA_QOS]) &"\n")
-	puts(1, "retained: "& sprint(message[MA_RETAINED]) &"\n")
-	puts(1, "\n")
-
-	return 1 --success
-end function
-
---Create handler
-atom client = MQTTClient_create("tcp://127.0.0.1:1883", "sub12345", 1, 1)
+-- Create client handle
+atom client = MQTTClient_create("tcp://127.0.0.1:1883", "sub_trace_12345", MQTTCLIENT_PERSISTENCE_NONE)
 if client <= 0 then
-	puts(1, "Error creating handler: "&MQTTClient_strerror(client)&"\n")
+	puts(2, "Error creating client: " & MQTTClient_strerror(client) & "\n")
+	MQTTClient_setTraceCallback(-1)
+	close(trace_fn)
 	abort(1)
 end if
 
---Set Callbacks
-ret = MQTTClient_setCallbacks(client, routine_id("message_arrived"), 0, 0)
-if ret != MQTTCLIENT_SUCCESS then
-	puts(1, "Error setting Callbacks: "&MQTTClient_strerror(ret)&"\n")
-	abort(1)
-end if
-
---Set connectOptions
+-- Configure connectOptions
 sequence options = default_connectOptions
 options[CO_USERNAME] = "my_user"
 options[CO_PASSWORD] = "my_pass"
 
---Connect
+-- Connect
 ret = MQTTClient_connect(client, options)
 if ret != MQTTCLIENT_SUCCESS then
-	puts(1, "Error connecting: "&MQTTClient_strerror(ret)&"\n")
+	puts(2, "Error connecting: " & MQTTClient_strerror(ret) & "\n")
+	MQTTClient_destroy(client)
+	MQTTClient_setTraceCallback(-1)
+	close(trace_fn)
 	abort(1)
 end if
 
---Subscribe
+-- Subscribe
 ret = MQTTClient_subscribe(client, "test", 2)
 if ret != MQTTCLIENT_SUCCESS then
-	puts(1, "Error subscribing: "&MQTTClient_strerror(ret)&"\n")
+	puts(2, "Error subscribing: " & MQTTClient_strerror(ret) & "\n")
+	MQTTClient_disconnect(client, 10)
+	MQTTClient_destroy(client)
+	MQTTClient_setTraceCallback(-1)
+	close(trace_fn)
 	abort(1)
 end if
 
-puts(1, "Listening for messages\n")
-while 1 do --wait for messages
-	atom k = get_key()
-	if k = 120 or k = 88 then  -- x or X
-		puts(1, "Exiting\n")
-		exit
+puts(1, "Listening for messages (trace logged to trace.txt; press 'x' to exit)...\n")
+while 1 do
+	object received = MQTTClient_receive(client, 1)
+	if sequence(received) then
+		puts(1, "Topic   : " & received[RE_TOPICNAME] & "\n")
+		puts(1, "Message : " & received[RE_MESSAGE] & "\n")
+		puts(1, "QoS     : " & sprint(received[RE_QOS]) & "\n")
+		puts(1, "Retained: " & sprint(received[RE_RETAINED]) & "\n\n")
+	elsif received < 0 then
+		puts(2, "Error receiving: " & MQTTClient_strerror(received) & "\n")
+		if received = MQTTCLIENT_DISCONNECTED then
+			exit
+		end if
 	end if
 
-	sleep(1)
+	integer k = get_key()
+	if k = 'x' or k = 'X' then
+		puts(1, "Exiting...\n")
+		exit
+	end if
 end while
 
 MQTTClient_unsubscribe(client, "test")
 MQTTClient_disconnect(client, 10)
 MQTTClient_destroy(client)
 
+-- Unregister trace callback BEFORE closing the file handle
+MQTTClient_setTraceCallback(-1)
 close(trace_fn)

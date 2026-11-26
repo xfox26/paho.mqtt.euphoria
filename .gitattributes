@@ -1,2 +1,4 @@
-*.ew linguist-language=Euphoria 
-*.exw linguist-language=Euphoria 
+*.e linguist-language=Euphoria
+*.ex linguist-language=Euphoria
+*.ew linguist-language=Euphoria
+*.exw linguist-language=Euphoria

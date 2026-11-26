@@ -1,6 +1,6 @@
 include paho-mqtt3c.e
-include std/console.e
 
---versioninfo works ;)
-sequence ver =  MQTTClient_getVersionInfo()
-display(ver)
+sequence ver = MQTTClient_getVersionInfo()
+for i = 1 to length(ver) do
+	printf(1, "%s: %s\n", {ver[i][1], ver[i][2]})
+end for
