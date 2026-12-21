@@ -26,9 +26,23 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             gcc libc6-dev python3 openssl mosquitto mosquitto-clients libpaho-mqtt1.3
           sudo systemctl stop mosquitto || true
-          if [ -f /etc/apparmor.d/usr.sbin.mosquitto ]; then
-            sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mosquitto || true
-          fi
+          echo "=== AppArmor mosquitto check ==="
+          ls -la /etc/apparmor.d/*mosq* 2>/dev/null || true
+          sudo aa-status 2>/dev/null | grep -i mosq || true
+          for p in /etc/apparmor.d/*mosq*; do
+            if [ -f "$p" ]; then
+              sudo apparmor_parser -R "$p" || true
+            fi
+          done
+          sudo aa-disable /usr/sbin/mosquitto 2>/dev/null || true
+          echo "=== Direct mosquitto smoke test ==="
+          ls -la /usr/sbin/mosquitto
+          which mosquitto
+          TMPM=$(mktemp)
+          printf "listener 0 127.0.0.1\nallow_anonymous true\npersistence false\n" > "$TMPM"
+          chmod 644 "$TMPM"
+          timeout 1 mosquitto -c "$TMPM" 2>&1 || true
+          rm -f "$TMPM"
 
       - name: Download Threaded Euphoria (Linux x64)
         run: |
