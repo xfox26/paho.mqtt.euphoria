@@ -1,4 +1,4 @@
-include paho-mqtt3c.e
+include ext/mqtt/paho_mqtt.e
 
 -- Thread-safe concurrency in OpenEuphoria using built-in cooperative multitasking
 -- (task_create / task_schedule / task_yield).

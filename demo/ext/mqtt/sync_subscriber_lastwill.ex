@@ -1,4 +1,4 @@
-include paho-mqtt3c.e
+include ext/mqtt/paho_mqtt.e
 
 -- Real-world IoT presence pattern using Last Will and Testament (LWT) + retained status:
 --   1. Register an LWT message ("offline", retained=1) on "devices/sensor01/status".

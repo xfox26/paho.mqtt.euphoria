@@ -3,19 +3,14 @@ namespace MQTT
 include std/dll.e
 include std/machine.e
 include std/sequence.e
+include std/thread.e
+include ext/mqtt/loader.e
 
-atom paho_c_dll
+atom paho_c_dll = get_paho_mqtt_dll()
 
-ifdef WINDOWS then
-	paho_c_dll = open_dll("paho-mqtt3c.dll")
-elsifdef UNIX then
-	paho_c_dll = open_dll({"libpaho-mqtt3c.so", "libpaho-mqtt3c.so.1"})
-end ifdef
-
-if paho_c_dll <= 0 then
-	puts(2, "Error loading paho-mqtt3c shared library (.dll / .so)\n")
-	abort(1)
-end if
+-- Process-global one-time initialization guard (`[EINS-006]`).
+constant g_init_mtx  = mutex_create()
+constant g_init_done = shared_create(0)
 
 --Constants--------------------------------------------------------------------
 public constant default_connectOptions = {6, 60, 1, 1, NULL, "", "", 30, 0, NULL, 0, NULL, 0, NULL, 0, 0, 0, NULL, -1, 0}
@@ -123,52 +118,35 @@ function bind_c_proc(atom lib, sequence name, sequence args)
 end function
 
 --C_Func-----------------------------------------------------------------------
--- Note: Asynchronous callback API (MQTTClient_setCallbacks) is intentionally
--- not wrapped because Paho invokes those callbacks from a background C thread,
--- and the OpenEuphoria runtime is not thread-safe for concurrent re-entry.
-atom xMQTTClient_connect = bind_c_func(paho_c_dll, "+MQTTClient_connect", {C_HANDLE, C_POINTER}, C_INT)
-atom xMQTTClient_create = bind_c_func(paho_c_dll, "+MQTTClient_create", {C_POINTER, C_POINTER, C_POINTER, C_INT, C_POINTER}, C_INT)
-atom xMQTTClient_destroy = bind_c_proc(paho_c_dll, "+MQTTClient_destroy", {C_POINTER})
-atom xMQTTClient_disconnect = bind_c_func(paho_c_dll, "+MQTTClient_disconnect", {C_HANDLE, C_INT}, C_INT)
-atom xMQTTClient_free = bind_c_proc(paho_c_dll, "+MQTTClient_free", {C_POINTER})
-atom xMQTTClient_freeMessage = bind_c_proc(paho_c_dll, "+MQTTClient_freeMessage", {C_POINTER})
-atom xMQTTClient_getPendingDeliveryTokens = bind_c_func(paho_c_dll, "+MQTTClient_getPendingDeliveryTokens", {C_HANDLE, C_POINTER}, C_INT)
-atom xMQTTClient_getVersionInfo = bind_c_func(paho_c_dll, "+MQTTClient_getVersionInfo", {}, C_POINTER)
-atom xMQTTClient_global_init = bind_c_proc(paho_c_dll, "+MQTTClient_global_init", {C_POINTER})
-atom xMQTTClient_isConnected = bind_c_func(paho_c_dll, "+MQTTClient_isConnected", {C_HANDLE}, C_INT)
-atom xMQTTClient_publish = bind_c_func(paho_c_dll, "+MQTTClient_publish", {C_HANDLE, C_POINTER, C_INT, C_POINTER, C_INT, C_INT, C_POINTER}, C_INT)
-atom xMQTTClient_receive = bind_c_func(paho_c_dll, "+MQTTClient_receive", {C_HANDLE, C_POINTER, C_POINTER, C_POINTER, C_ULONG}, C_INT)
-atom xMQTTClient_setTraceCallback = bind_c_proc(paho_c_dll, "+MQTTClient_setTraceCallback", {C_POINTER})
-atom xMQTTClient_setTraceLevel = bind_c_proc(paho_c_dll, "+MQTTClient_setTraceLevel", {C_INT})
-atom xMQTTClient_strerror = bind_c_func(paho_c_dll, "+MQTTClient_strerror", {C_INT}, C_POINTER)
-atom xMQTTClient_subscribe = bind_c_func(paho_c_dll, "+MQTTClient_subscribe", {C_HANDLE, C_POINTER, C_INT}, C_INT)
-atom xMQTTClient_subscribeMany = bind_c_func(paho_c_dll, "+MQTTClient_subscribeMany", {C_HANDLE, C_INT, C_POINTER, C_POINTER}, C_INT)
-atom xMQTTClient_unsubscribe = bind_c_func(paho_c_dll, "+MQTTClient_unsubscribe", {C_HANDLE, C_POINTER}, C_INT)
-atom xMQTTClient_unsubscribeMany = bind_c_func(paho_c_dll, "+MQTTClient_unsubscribeMany", {C_HANDLE, C_INT, C_POINTER}, C_INT)
-atom xMQTTClient_waitForCompletion = bind_c_func(paho_c_dll, "+MQTTClient_waitForCompletion", {C_HANDLE, C_INT, C_ULONG}, C_INT)
-atom xMQTTClient_yield = bind_c_proc(paho_c_dll, "+MQTTClient_yield", {})
+-- Note: Asynchronous callback API (MQTTClient_setCallbacks) will be re-enabled
+-- in Phase 2 on top of Threaded Euphoria's auto-attach foreign thread runtime.
+atom xMQTTClient_connect = bind_c_func(paho_c_dll, c_sym("MQTTClient_connect"), {C_POINTER, C_POINTER}, C_INT)
+atom xMQTTClient_create = bind_c_func(paho_c_dll, c_sym("MQTTClient_create"), {C_POINTER, C_POINTER, C_POINTER, C_INT, C_POINTER}, C_INT)
+atom xMQTTClient_destroy = bind_c_proc(paho_c_dll, c_sym("MQTTClient_destroy"), {C_POINTER})
+atom xMQTTClient_disconnect = bind_c_func(paho_c_dll, c_sym("MQTTClient_disconnect"), {C_POINTER, C_INT}, C_INT)
+atom xMQTTClient_free = bind_c_proc(paho_c_dll, c_sym("MQTTClient_free"), {C_POINTER})
+atom xMQTTClient_freeMessage = bind_c_proc(paho_c_dll, c_sym("MQTTClient_freeMessage"), {C_POINTER})
+atom xMQTTClient_getPendingDeliveryTokens = bind_c_func(paho_c_dll, c_sym("MQTTClient_getPendingDeliveryTokens"), {C_POINTER, C_POINTER}, C_INT)
+atom xMQTTClient_getVersionInfo = bind_c_func(paho_c_dll, c_sym("MQTTClient_getVersionInfo"), {}, C_POINTER)
+atom xMQTTClient_global_init = bind_c_proc(paho_c_dll, c_sym("MQTTClient_global_init"), {C_POINTER})
+atom xMQTTClient_isConnected = bind_c_func(paho_c_dll, c_sym("MQTTClient_isConnected"), {C_POINTER}, C_INT)
+atom xMQTTClient_publish = bind_c_func(paho_c_dll, c_sym("MQTTClient_publish"), {C_POINTER, C_POINTER, C_INT, C_POINTER, C_INT, C_INT, C_POINTER}, C_INT)
+atom xMQTTClient_receive = bind_c_func(paho_c_dll, c_sym("MQTTClient_receive"), {C_POINTER, C_POINTER, C_POINTER, C_POINTER, C_ULONG}, C_INT)
+atom xMQTTClient_setTraceCallback = bind_c_proc(paho_c_dll, c_sym("MQTTClient_setTraceCallback"), {C_POINTER})
+atom xMQTTClient_setTraceLevel = bind_c_proc(paho_c_dll, c_sym("MQTTClient_setTraceLevel"), {C_INT})
+atom xMQTTClient_strerror = bind_c_func(paho_c_dll, c_sym("MQTTClient_strerror"), {C_INT}, C_POINTER)
+atom xMQTTClient_subscribe = bind_c_func(paho_c_dll, c_sym("MQTTClient_subscribe"), {C_POINTER, C_POINTER, C_INT}, C_INT)
+atom xMQTTClient_subscribeMany = bind_c_func(paho_c_dll, c_sym("MQTTClient_subscribeMany"), {C_POINTER, C_INT, C_POINTER, C_POINTER}, C_INT)
+atom xMQTTClient_unsubscribe = bind_c_func(paho_c_dll, c_sym("MQTTClient_unsubscribe"), {C_POINTER, C_POINTER}, C_INT)
+atom xMQTTClient_unsubscribeMany = bind_c_func(paho_c_dll, c_sym("MQTTClient_unsubscribeMany"), {C_POINTER, C_INT, C_POINTER}, C_INT)
+atom xMQTTClient_waitForCompletion = bind_c_func(paho_c_dll, c_sym("MQTTClient_waitForCompletion"), {C_POINTER, C_INT, C_ULONG}, C_INT)
+atom xMQTTClient_yield = bind_c_proc(paho_c_dll, c_sym("MQTTClient_yield"), {})
 
 --Local Variables--------------------------------------------------------------
 integer current_rid_trace = -1
 atom cb_trace = 0
 
 --Local Functions--------------------------------------------------------------
-function peek_address(object addr)
-	ifdef BITS64 then
-		return peek8u(addr)
-	elsedef
-		return peek4u(addr)
-	end ifdef
-end function
-
-procedure poke_address(object addr, object data)
-	ifdef BITS64 then
-		poke8(addr, data)
-	elsedef
-		poke4(addr, data)
-	end ifdef
-end procedure
-
 function make_callback(integer rid)
 	ifdef WINDOWS then
 		return call_back({'+', rid})
@@ -317,6 +295,7 @@ public function MQTTClient_connect(atom hndl, sequence options = default_connect
 end function
 
 public function MQTTClient_create(sequence server_uri, sequence client_id, atom persistence_type = MQTTCLIENT_PERSISTENCE_NONE, object persistence_context = NULL)
+	MQTTClient_global_init()
 	atom hndl = allocate_data(ADDRESS_LENGTH)
 	poke_address(hndl, 0)
 	atom ptr_server_uri = allocate_string(server_uri)
@@ -428,14 +407,30 @@ public function MQTTClient_getVersionInfo()
 	return info
 end function
 
-public procedure MQTTClient_global_init(atom do_open_ssl = 0)
-	atom MQTTClient_init_options = allocate_data(4 * 3)
-	poke(MQTTClient_init_options, "MQTG") -- must be MQTG
-	poke4(MQTTClient_init_options + 4, 0) -- must be 0
-	poke4(MQTTClient_init_options + 8, do_open_ssl)
-	c_proc(xMQTTClient_global_init, {MQTTClient_init_options})
-	free(MQTTClient_init_options)
+public procedure MQTTClient_global_init(atom do_open_ssl = -1)
+	if shared_get(g_init_done) != 0 then
+		return
+	end if
+	mutex_lock(g_init_mtx)
+	if shared_get(g_init_done) = 0 then
+		atom ssl_flag = do_open_ssl
+		if ssl_flag < 0 then
+			ssl_flag = paho_has_ssl()
+		end if
+		atom MQTTClient_init_options = allocate_data(4 * 3)
+		poke(MQTTClient_init_options, "MQTG") -- must be MQTG
+		poke4(MQTTClient_init_options + 4, 0) -- must be 0
+		poke4(MQTTClient_init_options + 8, ssl_flag)
+		c_proc(xMQTTClient_global_init, {MQTTClient_init_options})
+		free(MQTTClient_init_options)
+		shared_set(g_init_done, 1)
+	end if
+	mutex_unlock(g_init_mtx)
 end procedure
+
+public function MQTTClient_isGlobalInitialized()
+	return shared_get(g_init_done) != 0
+end function
 
 public function MQTTClient_isConnected(atom hndl)
 	return c_func(xMQTTClient_isConnected, {hndl})

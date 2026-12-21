@@ -1,4 +1,4 @@
-include paho-mqtt3c.e
+include ext/mqtt/paho_mqtt.e
 
 atom ret
 

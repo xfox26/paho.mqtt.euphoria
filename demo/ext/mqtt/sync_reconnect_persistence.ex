@@ -1,4 +1,4 @@
-include paho-mqtt3c.e
+include ext/mqtt/paho_mqtt.e
 include std/os.e
 
 -- Real-world resilient MQTT client:

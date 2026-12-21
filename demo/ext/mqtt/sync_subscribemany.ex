@@ -1,36 +1,19 @@
-include paho-mqtt3c.e
+include ext/mqtt/paho_mqtt.e
+include std/sequence.e
 include std/text.e
-include std/io.e
-
--- Open trace log file BEFORE registering the trace callback
-integer trace_fn = open("trace.txt", "w")
-if trace_fn = -1 then
-	puts(2, "Error opening trace.txt for writing\n")
-	abort(1)
-end if
-
-procedure trace_callback(atom level, sequence message)
-	puts(trace_fn, sprint(level) & ": " & message & "\n")
-	flush(trace_fn)
-end procedure
-
-MQTTClient_setTraceLevel(MQTTCLIENT_TRACE_MAXIMUM)
-MQTTClient_setTraceCallback(routine_id("trace_callback"))
 
 atom ret
 
 MQTTClient_global_init()
 
 -- Create client handle
-atom client = MQTTClient_create("tcp://127.0.0.1:1883", "sub_trace_12345", MQTTCLIENT_PERSISTENCE_NONE)
+atom client = MQTTClient_create("tcp://127.0.0.1:1883", "sub_many_12345", MQTTCLIENT_PERSISTENCE_NONE)
 if client <= 0 then
 	puts(2, "Error creating client: " & MQTTClient_strerror(client) & "\n")
-	MQTTClient_setTraceCallback(-1)
-	close(trace_fn)
 	abort(1)
 end if
 
--- Configure connectOptions
+-- Configure connection options
 sequence options = default_connectOptions
 options[CO_USERNAME] = "my_user"
 options[CO_PASSWORD] = "my_pass"
@@ -40,23 +23,26 @@ ret = MQTTClient_connect(client, options)
 if ret != MQTTCLIENT_SUCCESS then
 	puts(2, "Error connecting: " & MQTTClient_strerror(ret) & "\n")
 	MQTTClient_destroy(client)
-	MQTTClient_setTraceCallback(-1)
-	close(trace_fn)
 	abort(1)
 end if
 
--- Subscribe
-ret = MQTTClient_subscribe(client, "test", 2)
+-- Subscribe to multiple topics, including single-level (+) and multi-level (#) wildcards
+sequence subscriptions = {
+	{"test", 2},
+	{"sensors/+/temperature", 1},
+	{"devices/#", 1},
+	{"status/will", 2}
+}
+
+ret = MQTTClient_subscribeMany(client, subscriptions)
 if ret != MQTTCLIENT_SUCCESS then
 	puts(2, "Error subscribing: " & MQTTClient_strerror(ret) & "\n")
 	MQTTClient_disconnect(client, 10)
 	MQTTClient_destroy(client)
-	MQTTClient_setTraceCallback(-1)
-	close(trace_fn)
 	abort(1)
 end if
 
-puts(1, "Listening for messages (trace logged to trace.txt; press 'x' to exit)...\n")
+puts(1, "Listening on multiple topics & wildcards (press 'x' to exit)...\n")
 while 1 do
 	object received = MQTTClient_receive(client, 1)
 	if sequence(received) then
@@ -78,10 +64,7 @@ while 1 do
 	end if
 end while
 
-MQTTClient_unsubscribe(client, "test")
+-- Unsubscribe from all subscribed topics
+MQTTClient_unsubscribeMany(client, vslice(subscriptions, 1))
 MQTTClient_disconnect(client, 10)
 MQTTClient_destroy(client)
-
--- Unregister trace callback BEFORE closing the file handle
-MQTTClient_setTraceCallback(-1)
-close(trace_fn)

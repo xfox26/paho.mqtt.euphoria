@@ -1,0 +1,32 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+============================================
+
+paho.mqtt.euphoria packages self-contained **Eclipse Paho MQTT C** (`paho-mqtt3cs`)
+binaries statically linked with **OpenSSL 3.5.0** and Mozilla CA certificates
+(`cacert.pem`) for the Threaded Euphoria Bundle.
+
+1. Eclipse Paho MQTT C Client Library (`paho.mqtt.c` 1.3.x)
+   Dual-licensed under the Eclipse Public License v2.0 (EPL-2.0) and the
+   Eclipse Distribution License v1.0 (EDL-1.0 / BSD-3-Clause).
+   This extension uses the library under the EDL-1.0 (BSD-3-Clause) terms.
+   https://github.com/eclipse-paho/paho.mqtt.c
+   https://www.eclipse.org/org/documents/edl-v10.php
+
+   Copyright (c) 2009, 2025 IBM Corp., Ian Craggs, and contributors.
+   All rights reserved.
+
+2. OpenSSL 3.5.0 (Apache License 2.0)
+   https://www.openssl.org/source/license.html
+
+   Statically linked into the `paho-mqtt3cs` release binaries produced by
+   GitHub Actions (`.github/workflows/release.yml`).
+
+3. Mozilla CA Certificate Bundle (`cacert.pem`) (MPL 2.0)
+   https://curl.se/docs/caextract.html
+
+4. Temporary Development Checkout Binary (`lib/paho-mqtt3c.dll`)
+   Prebuilt non-TLS Windows 32-bit `paho-mqtt3c.dll` (v1.3.0) kept temporarily
+   in the repository checkout during migration to `paho-mqtt3cs` GitHub Release
+   artifacts:
+   - `lib/paho-mqtt3c.dll` (SHA-256: `09e56e3add01793a712e5dc6f95b5548824be4300ec9eb9c5ba7102701cfb3ec`)
+   (Will be removed after 6-architecture `paho-mqtt3cs` releases are validated.)

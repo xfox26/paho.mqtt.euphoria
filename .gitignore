@@ -1,2 +1,9 @@
-
+build/
+*.o
+*.obj
+*.a
+*.tar.gz
+*.zip
 ex.err
+*.err
+mqtt_persistence/
