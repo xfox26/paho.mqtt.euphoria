@@ -25,6 +25,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             gcc libc6-dev python3 openssl mosquitto mosquitto-clients libpaho-mqtt1.3
+          sudo systemctl stop mosquitto || true
+          if [ -f /etc/apparmor.d/usr.sbin.mosquitto ]; then
+            sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mosquitto || true
+          fi
 
       - name: Download Threaded Euphoria (Linux x64)
         run: |
