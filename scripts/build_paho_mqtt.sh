@@ -191,7 +191,7 @@ cmake -S "${SRC_DIR}/paho" -B "${WORK_DIR}/build-paho" -G Ninja \
   -DCMAKE_RANLIB="$(command -v "$RANLIB")" \
   "${CMAKE_RC_OPT[@]}" \
   -DCMAKE_PREFIX_PATH="$DEPS_DIR" \
-  -DCMAKE_C_FLAGS="-O2 ${EXTRA_CFLAGS}" \
+  -DCMAKE_C_FLAGS="-O2 -std=gnu17 ${EXTRA_CFLAGS}" \
   -DCMAKE_SHARED_LINKER_FLAGS="$PAHO_LINKER_FLAGS" \
   -DBUILD_SHARED_LIBS=ON \
   -DPAHO_WITH_SSL=TRUE \
