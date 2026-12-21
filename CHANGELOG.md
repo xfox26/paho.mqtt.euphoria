@@ -4,6 +4,28 @@ All notable changes to `paho.mqtt.euphoria` are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.0] — 2026-12-20
+
+### Phase 5 — 6-Architecture CI/CD & Self-Contained `paho-mqtt3cs` Releases
+- Added `scripts/build_paho_mqtt.sh` cross-compiling Eclipse Paho MQTT C `1.3.14` (`paho-mqtt3cs`) with static **OpenSSL 3.5.0** (matching `EULibCurl`) and bundling Mozilla `cacert.pem` for all 6 canonical targets: `linux-x64`, `linux-x86`, `linux-arm64`, `linux-arm`, `windows-x64`, `windows-x86`.
+- Added `.github/workflows/ci.yml` (branch `master`): full TCP+TLS+Async+Threaded `eui`/`euc` test suite + new demo smoke tests on `ubuntu-latest`, and syntax checks + optional portable Mosquitto smoke test on `windows-latest` (`[RISK-022]`).
+- Added `.github/workflows/release.yml` (tags `v*`): builds and verifies zero external OpenSSL/`libgcc`/`libwinpthread`/`msvcr120` deps across all 6 targets, packages `eu-mqtt-<tag>-<platform>.{tar.gz,zip}` (`lib/`, `include/ext/mqtt/`, `demo/ext/mqtt/`, `docs/ext/mqtt/`, `THIRD_PARTY_NOTICES.txt`), generates `SHA256SUMS.txt`, and publishes GitHub Releases.
+- Rewrote root `README.md` in English.
+
+### Phase 4 — Test Suite, Unified Bundle Docs & New Demos
+- Added `tests/run_tests.py` (ephemeral Mosquitto TCP + self-signed TLS orchestrator supporting `eui`, `euc`, or `both`) and 4 suites:
+  - `tests/t_mqtt_sync.e` (QoS 0/1/2, wildcards `+`/`#`, retained, LWT, disk persistence + reconnect)
+  - `tests/t_mqtt_async.e` (500-msg burst, binary with `\0`, empty payload, `deliveryComplete`, `setCallbacksWithContext`, `connectionLost`)
+  - `tests/t_mqtt_tls.e` (explicit CA + `verify=1`, auto `cacert.pem`, invalid CA rejection, `enableServerCertAuth=0`, TLS async)
+  - `tests/t_mqtt_threaded.e` (Layer 1 API, multi-broker `chan_select()`, `"out_chan"` fan-in bridge, TLS shortcuts, concurrent `mqtt_close()` stress)
+- Added 3 new demos + `demo/ext/mqtt/README.md`: `async_callbacks_chan.ex`, `threaded_multi_broker_select.ex`, `tls_subscriber.ex`.
+- Added `docs/ext/mqtt/{README,THREADING}.md` and generated `docs/ext/mqtt/API.md` (43 routines, 111 constants) via `gen_ext_docs.py`.
+
+### Phase 3 — Idiomatic Layer 1 API (`mqtt_threaded.e` & `mqtt.e`)
+- Added `include/ext/mqtt/mqtt_threaded.e` (`namespace mqtt_threaded`) with `mqtt_open`, `mqtt_sub`, `mqtt_unsub`, `mqtt_pub`, `mqtt_wait`, `mqtt_recv`, `mqtt_is_connected`, `mqtt_msg_chan`, `mqtt_event_chan`, and `mqtt_close`.
+- Implemented deadlock-free, race-free `[RISK-020]` shutdown order in `mqtt_close()`: set `shared_*` closing flag → close owned channels → `MQTTClient_disconnect()` / `MQTTClient_destroy()` → drain/destroy channels, shared flag, and C-heap context.
+- Added `include/ext/mqtt/mqtt.e` (`namespace mqtt`) re-exporting Layer 1 + Layer 2 (`loader.e`, `paho_mqtt.e`, `mqtt_threaded.e`).
+
 ### Phase 2 — `paho-mqtt3cs` TLS/SSL/WSS & Async Callbacks
 - Re-enabled `MQTTClient_setCallbacks()` and added `MQTTClient_setCallbacksWithContext()` in `include/ext/mqtt/paho_mqtt.e` on top of Threaded Euphoria foreign-thread auto-attach:
   - Callback context (`{hndl, rid_ma, rid_dc, rid_cl, has_user_ctx, user_ctx}`) lives on the C heap so Paho's background thread never relies on Euphoria global snapshots.

@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+env:
+  TEU_TAG: v4.2.0-threaded.3
+  TEU_LINUX_X64_ASSET: threaded-euphoria-4.2.0-linux-x64-bbbd19a.tar.gz
+  TEU_WIN_X64_ASSET: threaded-euphoria-4.2.0-windows-x64-bbbd19a.zip
+
+jobs:
+  linux-x64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc libc6-dev python3 openssl mosquitto mosquitto-clients libpaho-mqtt1.3
+
+      - name: Download Threaded Euphoria (Linux x64)
+        run: |
+          mkdir -p /tmp/teu
+          curl -fsSL "https://github.com/xfox26/threaded_euphoria/releases/download/${TEU_TAG}/${TEU_LINUX_X64_ASSET}" \
+            -o /tmp/teu.tar.gz
+          tar -xzf /tmp/teu.tar.gz -C /tmp/teu
+          EUI_PATH=$(find /tmp/teu -type f -name eui | head -n1)
+          EUA_PATH=$(find /tmp/teu -type f -name eu.a | head -n1)
+          TEU_ROOT=$(dirname "$(dirname "$EUI_PATH")")
+          echo "TEU_ROOT=$TEU_ROOT" >> "$GITHUB_ENV"
+          echo "TEU_EUA=$EUA_PATH" >> "$GITHUB_ENV"
+          echo "Found Threaded Euphoria at $TEU_ROOT (eu.a: $EUA_PATH)"
+
+      - name: Run full TCP + TLS + Async + Threaded test suite (eui & euc)
+        run: |
+          python3 tests/run_tests.py --mode both \
+            --eui "$TEU_ROOT/bin/eui" \
+            --euc "$TEU_ROOT/bin/euc" \
+            --eudir "$TEU_ROOT" \
+            --lib "$TEU_EUA" \
+            --extra-cflags=-std=gnu17
+
+      - name: Smoke-test new demos against ephemeral Mosquitto broker
+        run: |
+          python3 - <<'PY'
+          import os, socket, subprocess, tempfile, time
+
+          def free_port():
+              with socket.socket() as s:
+                  s.bind(("127.0.0.1", 0))
+                  return s.getsockname()[1]
+
+          port = free_port()
+          with tempfile.TemporaryDirectory() as d:
+              conf = os.path.join(d, "m.conf")
+              with open(conf, "w") as f:
+                  f.write(f"listener {port} 127.0.0.1\nallow_anonymous true\npersistence false\n")
+              proc = subprocess.Popen(["mosquitto", "-c", conf], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              try:
+                  time.sleep(0.5)
+                  eui = os.path.join(os.environ["TEU_ROOT"], "bin", "eui")
+                  inc = os.path.join(os.environ["TEU_ROOT"], "include")
+                  uri = f"tcp://127.0.0.1:{port}"
+                  for demo in (
+                      "demo/ext/mqtt/show_version.ex",
+                      "demo/ext/mqtt/async_callbacks_chan.ex",
+                      "demo/ext/mqtt/threaded_multi_broker_select.ex",
+                  ):
+                      print(f"--- {demo} ---")
+                      subprocess.run([eui, "-batch", "-i", "include", "-i", inc, demo, uri], check=True)
+              finally:
+                  proc.terminate()
+                  proc.wait(timeout=5)
+          PY
+
+  windows-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Threaded Euphoria (Windows x64)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\teu" | Out-Null
+          $zip = "$env:RUNNER_TEMP\teu.zip"
+          Invoke-WebRequest -Uri "https://github.com/xfox26/threaded_euphoria/releases/download/$env:TEU_TAG/$env:TEU_WIN_X64_ASSET" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\teu" -Force
+          $eui = Get-ChildItem -Path "$env:RUNNER_TEMP\teu" -Recurse -Filter "eui.exe" | Select-Object -First 1
+          $teuRoot = Split-Path (Split-Path $eui.FullName -Parent) -Parent
+          "TEU_ROOT=$teuRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Found Threaded Euphoria at $teuRoot"
+
+      - name: Syntax-check all modules and demos (Windows x64 eui.exe)
+        shell: bash
+        run: |
+          for f in demo/ext/mqtt/*.ex; do
+            echo "Checking $f"
+            "$TEU_ROOT/bin/eui.exe" -batch -i include -i "$TEU_ROOT/include" -test "$f"
+          done
+
+      - name: Optional portable Mosquitto smoke check ([RISK-022])
+        shell: bash
+        run: |
+          if [ -f "lib/paho-mqtt3cs.dll" ] && command -v mosquitto >/dev/null 2>&1; then
+            python tests/run_tests.py --mode eui --no-tls --eui "$TEU_ROOT/bin/eui.exe" --eudir "$TEU_ROOT"
+          else
+            echo "Skipping live Windows broker smoke test (self-contained paho-mqtt3cs.dll is built by release.yml)."
+          fi
