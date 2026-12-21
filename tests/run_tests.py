@@ -135,6 +135,7 @@ def main() -> int:
     suites = args.suites or default_suites
 
     with tempfile.TemporaryDirectory(prefix="eu_mqtt_test_") as tmp_dir:
+        os.chmod(tmp_dir, 0o755)
         tcp_port = find_free_port()
         tls_port = 0
         ca_crt = ""
@@ -142,11 +143,14 @@ def main() -> int:
             f"listener {tcp_port} 127.0.0.1",
             "allow_anonymous true",
             "persistence false",
+            "log_dest stderr",
         ]
 
         if not args.no_tls:
             tls_port = find_free_port()
             ca_crt, srv_crt, srv_key = gen_test_certs(tmp_dir)
+            for cert_path in (ca_crt, srv_crt, srv_key):
+                os.chmod(cert_path, 0o644)
             conf_lines.extend([
                 f"listener {tls_port} 127.0.0.1",
                 "allow_anonymous true",
@@ -162,39 +166,48 @@ def main() -> int:
         conf_path = os.path.join(tmp_dir, "mosq.conf")
         with open(conf_path, "w", encoding="utf-8") as f:
             f.write("\n".join(conf_lines) + "\n")
+        os.chmod(conf_path, 0o644)
 
         persist_dir = os.path.join(tmp_dir, "persist")
         os.makedirs(persist_dir, exist_ok=True)
+        mosq_log = os.path.join(tmp_dir, "mosquitto.log")
 
-        proc = subprocess.Popen(
-            [args.mosquitto, "-c", conf_path],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        try:
-            wait_for_port(tcp_port)
-            if tls_port:
-                wait_for_port(tls_port)
-
-            env = os.environ.copy()
-            env["MQTT_TEST_PORT"] = str(tcp_port)
-            env["MQTT_TEST_PERSIST_DIR"] = persist_dir
-            if tls_port:
-                env["MQTT_TEST_TLS_PORT"] = str(tls_port)
-                env["MQTT_TEST_CA"] = ca_crt
-                env["MQTT_TEST_AUTO_CA"] = "1" if created_temp_ca else "0"
-
-            for mode in modes:
-                for suite in suites:
-                    run_one(mode, suite, args, env, tmp_dir)
-        finally:
-            proc.terminate()
+        with open(mosq_log, "w", encoding="utf-8") as log_f:
+            proc = subprocess.Popen(
+                [args.mosquitto, "-c", conf_path],
+                stdout=log_f,
+                stderr=subprocess.STDOUT,
+            )
             try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-            if created_temp_ca and os.path.exists(temp_ca_path):
-                os.remove(temp_ca_path)
+                try:
+                    wait_for_port(tcp_port)
+                    if tls_port:
+                        wait_for_port(tls_port)
+                except Exception:
+                    log_f.flush()
+                    with open(mosq_log, "r", encoding="utf-8", errors="replace") as rf:
+                        print("=== Mosquitto log ===\n" + rf.read(), file=sys.stderr)
+                    raise
+
+                env = os.environ.copy()
+                env["MQTT_TEST_PORT"] = str(tcp_port)
+                env["MQTT_TEST_PERSIST_DIR"] = persist_dir
+                if tls_port:
+                    env["MQTT_TEST_TLS_PORT"] = str(tls_port)
+                    env["MQTT_TEST_CA"] = ca_crt
+                    env["MQTT_TEST_AUTO_CA"] = "1" if created_temp_ca else "0"
+
+                for mode in modes:
+                    for suite in suites:
+                        run_one(mode, suite, args, env, tmp_dir)
+            finally:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                if created_temp_ca and os.path.exists(temp_ca_path):
+                    os.remove(temp_ca_path)
 
     print("\nAll requested MQTT test suites passed!")
     return 0
