@@ -4,6 +4,12 @@ All notable changes to `paho.mqtt.euphoria` are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-12-21
+- Documented all 43 public routines and 111 public constants/enums in `include/ext/mqtt/*.e` and regenerated `docs/ext/mqtt/API.md` (zero undocumented symbols).
+- Fixed `## Modules` anchor links in `docs/ext/mqtt/API.md` (`#loadere`, `#mqtte`, `#mqtt_threadede`, `#paho_mqtte`) to match GitHub Flavored Markdown and `build_bundle_docs.py`.
+- Added clear API layers overview (Umbrella `mqtt.e`, Layer 1 Simple/Threaded, Layer 2a Complete Sync, Layer 2b Raw Async Callbacks, Utility Loader) across `mqtt.e`, `API.md`, `docs/ext/mqtt/{README,THREADING}.md`, and `README.md`.
+- Removed legacy `lib/paho-mqtt3c.dll` from the repository after `v0.1.0` validation.
+
 ## [0.1.0] — 2026-12-20
 
 ### Phase 5 — 6-Architecture CI/CD & Self-Contained `paho-mqtt3cs` Releases
