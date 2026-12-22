@@ -1,14 +1,15 @@
--- Canonical shared-library loader for paho.mqtt.euphoria
--- (Threaded Euphoria Bundle extension).
--- Adapted from eu-ecosystem/LOADER_TEMPLATE.e.
+--**
+-- **Utility / Loader Layer** (`namespace mqtt_loader`) — Zero-config native
+-- library loader for `paho.mqtt.euphoria`.
 --
--- Search order:
---   1. <eu_root>/lib/<name>   (Bundle zero-config, relative to executable)
---   2. $EUDIR/lib/<name>      (explicit EUDIR environment variable)
---   3. ./lib/<name>           (local repo / development checkout)
---   4. <name>                 (OS standard library search path)
+-- Search order (never calls `SetDllDirectoryW`):
+-- 1. `<eu_root>/lib/<name>` (Bundle zero-config, relative to executable)
+-- 2. `$EUDIR/lib/<name>` (explicit `EUDIR` environment variable)
+-- 3. `./lib/<name>` (local repository / development checkout)
+-- 4. `<name>` (OS standard library search path)
 --
--- Thread-safety note: never calls SetDllDirectoryW (global mutable state).
+-- Prioritizes TLS-enabled `paho-mqtt3cs` (`libpaho-mqtt3cs.so` /
+-- `paho-mqtt3cs.dll`) with an optional non-TLS fallback to `paho-mqtt3c`.
 
 namespace mqtt_loader
 

@@ -1,30 +1,16 @@
--- Layer 1 ("Euphoria style") thread-safe MQTT client built on top of
--- Eclipse Paho MQTT C (`paho-mqtt3cs`) and Threaded Euphoria channels.
+--**
+-- **Layer 1 — Simple / Threaded API** (`namespace mqtt_threaded`) — High-level,
+-- channel-based MQTT client built on Eclipse Paho MQTT C (`paho-mqtt3cs`) and
+-- Threaded Euphoria `std/thread.e` channels.
 --
--- Quick start:
---   include ext/mqtt/mqtt.e
---
---   object c = mqtt_open("tcp://127.0.0.1:1883", "sensor_01")
---   if sequence(c) then
---       {} = mqtt_sub(c, "sensors/#", 1)
---       {} = mqtt_pub(c, "sensors/temp", "23.5", 1)
---       object msg = mqtt_recv(c, 5000)
---       if sequence(msg) then
---           printf(1, "[%s] %s\n", {msg[RE_TOPICNAME], msg[RE_MESSAGE]})
---       end if
---       mqtt_close(c)
---   end if
---
--- Thread-safety notes:
--- - Incoming messages and broker events arrive on Paho's internal C thread
---   (auto-attached by Threaded Euphoria) and are forwarded directly into
---   `std/thread.e` channels using a C-heap context block.
--- - Use `mqtt_msg_chan(c)` and `mqtt_event_chan(c)` directly inside
---   `chan_select()` alongside timers, other brokers, or `eu-lvgl` UI channels.
--- - `mqtt_close(c)` follows `[RISK-020]` safe shutdown ordering:
---   set `closing_flag` -> close channels (unblocking any waiting sender) ->
---   `MQTTClient_disconnect()` -> `MQTTClient_destroy()` -> drain/destroy
---   channels and free C-heap context.
+-- Recommended for most applications:
+-- - No raw C structs, pointers, or polling loops.
+-- - Direct `chan_select()` integration via `mqtt_msg_chan(c)` and
+--   `mqtt_event_chan(c)` alongside timers, multiple brokers, or `eu-lvgl`.
+-- - Deadlock-free, race-free shutdown in `mqtt_close(c)` (`[RISK-020]`).
+-- - For low-level control, LWT structs, disk persistence, trace callbacks, or
+--   deterministic single-threaded `MQTTClient_receive()`, see `paho_mqtt.e`
+--   (Layer 2).
 
 namespace mqtt_threaded
 
