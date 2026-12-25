@@ -4,6 +4,10 @@ All notable changes to `paho.mqtt.euphoria` are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.2] — 2026-12-25
+- Removed redundant `{} = function(...)` assignments across `include/`, `demo/`, `tests/`, `docs/`, and `README.md` (calling functions directly as procedures per Euphoria 4.1+/4.2 semantics).
+- Ignored Python `__pycache__/` and `*.pyc` in `.gitignore` and removed the accidentally tracked `.pyc` file.
+
 ## [0.1.1] — 2026-12-21
 - Documented all 43 public routines and 111 public constants/enums in `include/ext/mqtt/*.e` and regenerated `docs/ext/mqtt/API.md` (zero undocumented symbols).
 - Fixed `## Modules` anchor links in `docs/ext/mqtt/API.md` (`#loadere`, `#mqtte`, `#mqtt_threadede`, `#paho_mqtte`) to match GitHub Flavored Markdown and `build_bundle_docs.py`.
