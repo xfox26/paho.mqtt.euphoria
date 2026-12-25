@@ -32,7 +32,7 @@ constant g_dc_ch  = chan_create(BURST_COUNT + 64)
 constant g_cl_ch  = chan_create(16)
 
 function on_msg(sequence topic, sequence msg)
-	{} = chan_send(g_msg_ch, {topic, msg})
+	chan_send(g_msg_ch, {topic, msg})
 	return 1
 end function
 
@@ -43,16 +43,16 @@ function on_msg_noop(sequence topic, sequence msg)
 end function
 
 procedure on_dc(integer token)
-	{} = chan_try_send(g_dc_ch, token)
+	chan_try_send(g_dc_ch, token)
 end procedure
 
 procedure on_cl(sequence cause)
-	{} = chan_try_send(g_cl_ch, cause)
+	chan_try_send(g_cl_ch, cause)
 end procedure
 
 function on_msg_ctx(atom ctx, sequence topic, sequence msg)
 	atom ch = peek_address(ctx)
-	{} = chan_send(ch, {topic, msg})
+	chan_send(ch, {topic, msg})
 	return 1
 end function
 
@@ -75,7 +75,7 @@ sequence bin_data = {0, 1, 65, 0, 127, 255, 0}
 atom t_bin = MQTTClient_publish(pub, PREFIX & "/bin", bin_data, 1, 0)
 atom t_empty = MQTTClient_publish(pub, PREFIX & "/empty", "", 1, 0)
 for i = 1 to BURST_COUNT do
-	{} = MQTTClient_publish(pub, PREFIX & "/burst", sprintf("msg-%d", {i}), 0, 0)
+	MQTTClient_publish(pub, PREFIX & "/burst", sprintf("msg-%d", {i}), 0, 0)
 end for
 
 integer got_bin = 0, got_empty = 0, got_burst = 0
@@ -123,13 +123,13 @@ test_equal("setCallbacksWithContext", MQTTCLIENT_SUCCESS,
 	MQTTClient_setCallbacksWithContext(ctx_sub, ctx_ptr, routine_id("on_msg_ctx"), -1, -1))
 test_equal("ctx connect", MQTTCLIENT_SUCCESS, MQTTClient_connect(ctx_sub))
 test_equal("ctx subscribe", MQTTCLIENT_SUCCESS, MQTTClient_subscribe(ctx_sub, PREFIX & "/ctx_only", 1))
-{} = MQTTClient_publish(pub, PREFIX & "/ctx_only", "ctx-payload", 1, 0)
+MQTTClient_publish(pub, PREFIX & "/ctx_only", "ctx-payload", 1, 0)
 sequence cr = recv_timeout(ctx_ch, 5)
 test_equal("ctx callback fired", 1, cr[1])
 if cr[1] then
 	test_equal("ctx payload", "ctx-payload", cr[2][2][MA_PAYLOAD])
 end if
-{} = MQTTClient_disconnect(ctx_sub, 2)
+MQTTClient_disconnect(ctx_sub, 2)
 MQTTClient_destroy(ctx_sub)
 free(ctx_ptr)
 chan_destroy(ctx_ch)
@@ -139,12 +139,12 @@ atom dup = MQTTClient_create(TCP_URI, PREFIX & "_sub", MQTTCLIENT_PERSISTENCE_NO
 test_equal("dup connect kicks sub", MQTTCLIENT_SUCCESS, MQTTClient_connect(dup))
 sequence cl = recv_timeout(g_cl_ch, 5)
 test_equal("connectionLost fired", 1, cl[1])
-{} = MQTTClient_disconnect(dup, 2)
+MQTTClient_disconnect(dup, 2)
 MQTTClient_destroy(dup)
 
-{} = MQTTClient_disconnect(pub, 2)
+MQTTClient_disconnect(pub, 2)
 MQTTClient_destroy(pub)
-{} = MQTTClient_disconnect(sub, 2)
+MQTTClient_disconnect(sub, 2)
 MQTTClient_destroy(sub)
 chan_destroy(g_msg_ch)
 chan_destroy(g_dc_ch)

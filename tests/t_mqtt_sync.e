@@ -84,7 +84,7 @@ if sequence(rmsg) then
 	test_equal("retained payload", "sticky", rmsg[RE_MESSAGE])
 	test_equal("retained flag", 1, rmsg[RE_RETAINED])
 end if
-{} = MQTTClient_disconnect(rsub, 2)
+MQTTClient_disconnect(rsub, 2)
 MQTTClient_destroy(rsub)
 -- Clear retained
 atom tclr = MQTTClient_publish(pub, ret_topic, "", 1, 1)
@@ -104,7 +104,7 @@ if length(pdir) > 0 then
 	popts[CO_CLEANSESSION] = 0
 	test_equal("persist sub connect 1", MQTTCLIENT_SUCCESS, MQTTClient_connect(psub, popts))
 	test_equal("persist sub subscribe", MQTTCLIENT_SUCCESS, MQTTClient_subscribe(psub, persist_topic, 1))
-	{} = MQTTClient_disconnect(psub, 2)
+	MQTTClient_disconnect(psub, 2)
 	MQTTClient_destroy(psub)
 
 	-- Publish while subscriber is offline
@@ -119,7 +119,7 @@ if length(pdir) > 0 then
 	if sequence(pmsg) then
 		test_equal("offline msg payload", "queued-while-offline", pmsg[RE_MESSAGE])
 	end if
-	{} = MQTTClient_disconnect(psub, 2)
+	MQTTClient_disconnect(psub, 2)
 	MQTTClient_destroy(psub)
 end if
 
@@ -134,12 +134,12 @@ lwt_conn[CO_WILL] = will_opts
 atom lwt_c = MQTTClient_create(TCP_URI, PREFIX & "_lwt", MQTTCLIENT_PERSISTENCE_NONE)
 test_equal("lwt connect", MQTTCLIENT_SUCCESS, MQTTClient_connect(lwt_c, lwt_conn))
 MQTTClient_yield()
-{} = MQTTClient_disconnect(lwt_c, 2)
+MQTTClient_disconnect(lwt_c, 2)
 MQTTClient_destroy(lwt_c)
 
-{} = MQTTClient_disconnect(pub, 2)
+MQTTClient_disconnect(pub, 2)
 MQTTClient_destroy(pub)
-{} = MQTTClient_disconnect(sub, 2)
+MQTTClient_disconnect(sub, 2)
 MQTTClient_destroy(sub)
 
 test_report()

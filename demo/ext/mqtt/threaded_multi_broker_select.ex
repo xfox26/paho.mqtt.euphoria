@@ -20,8 +20,8 @@ if atom(a) or atom(b) then
 	abort(1)
 end if
 
-{} = mqtt_sub(a, "demo/select/alpha", 1)
-{} = mqtt_sub(b, "demo/select/beta", 1)
+mqtt_sub(a, "demo/select/alpha", 1)
+mqtt_sub(b, "demo/select/beta", 1)
 
 atom rc_a = mqtt_pub(a, "demo/select/alpha", "ping-from-alpha", 1)
 atom rc_b = mqtt_pub(b, "demo/select/beta", "ping-from-beta", 1)

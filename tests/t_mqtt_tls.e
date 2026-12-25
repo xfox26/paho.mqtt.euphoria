@@ -26,7 +26,7 @@ test_equal("paho_has_ssl() = 1", 1, paho_has_ssl())
 function on_tls_msg(atom user_ctx, sequence topic, sequence msg)
 	{} = topic
 	atom target = peek_address(user_ctx)
-	{} = chan_send(target, msg[MA_PAYLOAD])
+	chan_send(target, msg[MA_PAYLOAD])
 	return 1
 end function
 
@@ -53,9 +53,9 @@ if length(CA_FILE) > 0 then
 	if sequence(m) then
 		test_equal("tls payload", "encrypted-ok", m[RE_MESSAGE])
 	end if
-	{} = MQTTClient_disconnect(c_pub, 2)
+	MQTTClient_disconnect(c_pub, 2)
 	MQTTClient_destroy(c_pub)
-	{} = MQTTClient_disconnect(c_tls, 2)
+	MQTTClient_disconnect(c_tls, 2)
 	MQTTClient_destroy(c_tls)
 end if
 
@@ -64,7 +64,7 @@ sequence bundled_ca = find_ext_cacert()
 if length(bundled_ca) > 0 and equal(env_str("MQTT_TEST_AUTO_CA", "0"), "1") then
 	atom c_auto = MQTTClient_create(TLS_URI, PREFIX & "_auto", MQTTCLIENT_PERSISTENCE_NONE)
 	test_equal("tls auto cacert.pem connect", MQTTCLIENT_SUCCESS, MQTTClient_connect(c_auto))
-	{} = MQTTClient_disconnect(c_auto, 2)
+	MQTTClient_disconnect(c_auto, 2)
 	MQTTClient_destroy(c_auto)
 end if
 
@@ -86,7 +86,7 @@ sequence nv_ssl = default_sslOptions
 nv_ssl[SO_ENABLESERVERCERTAUTH] = 0
 nv_opts[CO_SSL] = nv_ssl
 test_equal("tls noverify connect", MQTTCLIENT_SUCCESS, MQTTClient_connect(c_nv, nv_opts))
-{} = MQTTClient_disconnect(c_nv, 2)
+MQTTClient_disconnect(c_nv, 2)
 MQTTClient_destroy(c_nv)
 
 -- 5) TLS + async callbacks together (after sync MQTTClient_receive tests finish)
@@ -118,9 +118,9 @@ if length(CA_FILE) > 0 then
 		test_equal("tls async payload", "tls-async-ok", sel[3])
 	end if
 
-	{} = MQTTClient_disconnect(c_apub, 2)
+	MQTTClient_disconnect(c_apub, 2)
 	MQTTClient_destroy(c_apub)
-	{} = MQTTClient_disconnect(c_asub, 2)
+	MQTTClient_disconnect(c_asub, 2)
 	MQTTClient_destroy(c_asub)
 	free(ctx)
 	chan_destroy(ch)

@@ -131,9 +131,9 @@ for cycle = 1 to 15 do
 	})
 	test_true(sprintf("stress open %d", {cycle}), sequence(cs))
 	if sequence(cs) then
-		{} = mqtt_sub(cs, PREFIX & "/stress", 0)
+		mqtt_sub(cs, PREFIX & "/stress", 0)
 		for j = 1 to 20 do
-			{} = mqtt_pub(c1, PREFIX & "/stress", sprintf("c%d-m%d", {cycle, j}), 0)
+			mqtt_pub(c1, PREFIX & "/stress", sprintf("c%d-m%d", {cycle, j}), 0)
 		end for
 		-- Close immediately while Paho's background thread is actively receiving
 		mqtt_close(cs, 1)

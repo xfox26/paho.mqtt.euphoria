@@ -26,8 +26,8 @@ include ext/mqtt/mqtt.e
 
 object c = mqtt_open("tcp://127.0.0.1:1883", "sensor_01")
 if sequence(c) then
-    {} = mqtt_sub(c, "sensors/#", 1)
-    {} = mqtt_pub(c, "sensors/temp", "24.2", 1)
+    mqtt_sub(c, "sensors/#", 1)
+    mqtt_pub(c, "sensors/temp", "24.2", 1)
     object msg = mqtt_recv(c, 5000)
     if sequence(msg) then
         printf(1, "[%s] %s\n", {msg[RE_TOPICNAME], msg[RE_MESSAGE]})

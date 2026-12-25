@@ -34,8 +34,8 @@ include ext/mqtt/mqtt.e
 
 object a = mqtt_open("tcp://127.0.0.1:1883", "client_a")
 object b = mqtt_open("tcp://127.0.0.1:1883", "client_b")
-{} = mqtt_sub(a, "sensors/#", 1)
-{} = mqtt_sub(b, "alerts/#", 1)
+mqtt_sub(a, "sensors/#", 1)
+mqtt_sub(b, "alerts/#", 1)
 
 sequence sel = chan_select({
     {SELECT_RECV, mqtt_msg_chan(a)},

@@ -103,7 +103,7 @@ function threaded_on_message(atom ctx_ptr, sequence topic, sequence message)
 	}
 
 	if msg_chan != 0 then
-		{} = chan_send(msg_chan, item)
+		chan_send(msg_chan, item)
 	end if
 
 	if ext_chan != 0 then
@@ -121,7 +121,7 @@ function threaded_on_message(atom ctx_ptr, sequence topic, sequence message)
 			item[5],
 			item[6]
 		}
-		{} = chan_try_send(ext_chan, tagged)
+		chan_try_send(ext_chan, tagged)
 	end if
 
 	return 1
@@ -139,7 +139,7 @@ procedure threaded_on_delivery(atom ctx_ptr, integer token)
 
 	atom event_chan = peek_address(ctx_ptr + CTX_OFF_EVENT_CHAN)
 	if event_chan != 0 then
-		{} = chan_try_send(event_chan, {"delivery", token})
+		chan_try_send(event_chan, {"delivery", token})
 	end if
 end procedure
 
@@ -155,7 +155,7 @@ procedure threaded_on_lost(atom ctx_ptr, sequence cause)
 
 	atom event_chan = peek_address(ctx_ptr + CTX_OFF_EVENT_CHAN)
 	if event_chan != 0 then
-		{} = chan_try_send(event_chan, {"lost", cause})
+		chan_try_send(event_chan, {"lost", cause})
 	end if
 end procedure
 
@@ -458,7 +458,7 @@ public procedure mqtt_close(sequence c, atom timeout_sec = 2)
 
 	-- 3) Stop Paho's background thread for this handle before freeing memory.
 	if hndl != 0 then
-		{} = MQTTClient_disconnect(hndl, timeout_sec)
+		MQTTClient_disconnect(hndl, timeout_sec)
 		MQTTClient_destroy(hndl)
 	end if
 

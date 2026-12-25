@@ -25,18 +25,18 @@ poke_address(g_ctx + ADDRESS_LENGTH, g_evt_ch)
 
 function on_message(atom ctx, sequence topic, sequence message)
 	atom msg_ch = peek_address(ctx)
-	{} = chan_send(msg_ch, {topic, message[MA_PAYLOAD], message[MA_QOS]})
+	chan_send(msg_ch, {topic, message[MA_PAYLOAD], message[MA_QOS]})
 	return 1
 end function
 
 procedure on_delivery(atom ctx, integer token)
 	atom evt_ch = peek_address(ctx + ADDRESS_LENGTH)
-	{} = chan_try_send(evt_ch, {"delivery", token})
+	chan_try_send(evt_ch, {"delivery", token})
 end procedure
 
 procedure on_lost(atom ctx, sequence cause)
 	atom evt_ch = peek_address(ctx + ADDRESS_LENGTH)
-	{} = chan_try_send(evt_ch, {"lost", cause})
+	chan_try_send(evt_ch, {"lost", cause})
 end procedure
 
 atom client = MQTTClient_create(BROKER, "demo_async_chan", MQTTCLIENT_PERSISTENCE_NONE)
@@ -65,7 +65,7 @@ if rc != MQTTCLIENT_SUCCESS then
 	abort(1)
 end if
 
-{} = MQTTClient_subscribe(client, TOPIC, 1)
+MQTTClient_subscribe(client, TOPIC, 1)
 for i = 1 to 3 do
 	atom tok = MQTTClient_publish(client, TOPIC, sprintf("async-msg-%d", {i}), 1, 0)
 	printf(1, "Published token %d\n", {tok})
@@ -95,7 +95,7 @@ while received < 3 or delivered < 3 do
 	end if
 end while
 
-{} = MQTTClient_disconnect(client, 2)
+MQTTClient_disconnect(client, 2)
 MQTTClient_destroy(client)
 free(g_ctx)
 chan_destroy(g_msg_ch)
