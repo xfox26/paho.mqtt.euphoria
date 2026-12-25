@@ -7,3 +7,5 @@ build/
 ex.err
 *.err
 mqtt_persistence/
+__pycache__/
+*.pyc
