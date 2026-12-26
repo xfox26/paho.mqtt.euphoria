@@ -55,7 +55,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install toolchain (${{ matrix.platform }})
+      - name: Install toolchain (Windows ${{ matrix.platform }})
+        if: matrix.os == 'windows'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -66,9 +67,36 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/${{ matrix.platform }}/deps
-          key: paho-mqtt-deps-v1-${{ matrix.platform }}-openssl3.5.0
+          key: paho-mqtt-deps-bookworm-v1-${{ matrix.platform }}-openssl3.5.0
 
-      - name: Build self-contained paho-mqtt3cs (${{ matrix.platform }})
+      - name: Build self-contained paho-mqtt3cs (Linux ${{ matrix.platform }} in debian:bookworm, glibc <= 2.36)
+        if: matrix.os == 'linux'
+        run: |
+          set -euo pipefail
+          chmod +x scripts/build_paho_mqtt.sh
+          docker run --rm \
+            -v "$PWD:/work" \
+            -w /work \
+            debian:bookworm \
+            bash -euo pipefail -c "
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                cmake ninja-build make perl curl ca-certificates tar xz-utils binutils \
+                ${{ matrix.apt_pkg }}
+              bash scripts/build_paho_mqtt.sh '${{ matrix.platform }}' 'build/${{ matrix.platform }}' 'dist-lib/${{ matrix.platform }}'
+              echo '=== Verifying GLIBC compatibility <= 2.36 (${{ matrix.platform }}) ==='
+              MAX_GLIBC=\$('${{ matrix.objdump }}' --version-info dist-lib/${{ matrix.platform }}/${{ matrix.lib_file }} | grep -oE 'GLIBC_[0-9.]+' | sort -uV | tail -n1)
+              echo \"Max GLIBC required: \$MAX_GLIBC\"
+              HIGHEST=\$(printf '%s\nGLIBC_2.36\n' \"\$MAX_GLIBC\" | sort -V | tail -n1)
+              if [ \"\$HIGHEST\" != 'GLIBC_2.36' ]; then
+                echo \"ERROR: \${MAX_GLIBC} exceeds GLIBC_2.36 compatibility floor!\"
+                exit 1
+              fi
+            "
+
+      - name: Build self-contained paho-mqtt3cs (Windows ${{ matrix.platform }})
+        if: matrix.os == 'windows'
         run: |
           chmod +x scripts/build_paho_mqtt.sh
           bash scripts/build_paho_mqtt.sh "${{ matrix.platform }}" "build/${{ matrix.platform }}" "dist-lib/${{ matrix.platform }}"
