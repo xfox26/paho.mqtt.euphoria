@@ -85,6 +85,12 @@ jobs:
                 cmake ninja-build make perl curl ca-certificates tar xz-utils binutils \
                 ${{ matrix.apt_pkg }}
               bash scripts/build_paho_mqtt.sh '${{ matrix.platform }}' 'build/${{ matrix.platform }}' 'dist-lib/${{ matrix.platform }}'
+              echo '=== Linux ELF NEEDED ==='
+              '${{ matrix.objdump }}' -d dist-lib/${{ matrix.platform }}/${{ matrix.lib_file }} | grep '(NEEDED)'
+              if '${{ matrix.objdump }}' -d dist-lib/${{ matrix.platform }}/${{ matrix.lib_file }} | grep '(NEEDED)' | grep -Eqi 'libssl|libcrypto'; then
+                echo 'ERROR: dist-lib/${{ matrix.platform }}/${{ matrix.lib_file }} must not dynamically depend on OpenSSL!'
+                exit 1
+              fi
               echo '=== Verifying GLIBC compatibility <= 2.36 (${{ matrix.platform }}) ==='
               MAX_GLIBC=\$('${{ matrix.objdump }}' --version-info dist-lib/${{ matrix.platform }}/${{ matrix.lib_file }} | grep -oE 'GLIBC_[0-9.]+' | sort -uV | tail -n1)
               echo \"Max GLIBC required: \$MAX_GLIBC\"
@@ -102,6 +108,7 @@ jobs:
           bash scripts/build_paho_mqtt.sh "${{ matrix.platform }}" "build/${{ matrix.platform }}" "dist-lib/${{ matrix.platform }}"
 
       - name: Verify shared library dependencies (${{ matrix.platform }})
+        if: matrix.os == 'windows'
         run: |
           LIB_PATH="dist-lib/${{ matrix.platform }}/${{ matrix.lib_file }}"
           if [ "${{ matrix.os }}" = "windows" ]; then
