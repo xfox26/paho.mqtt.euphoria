@@ -355,7 +355,7 @@ end function
 
 --Async Callback Dispatchers---------------------------------------------------
 -- These dispatchers execute on Paho's internal background C thread (which
--- Threaded Euphoria auto-attaches). User callbacks MUST communicate state
+-- Euphoria MT auto-attaches). User callbacks MUST communicate state
 -- exclusively via `chan_send`, `thread_send`, `shared_*`, or `mutex_*`, and
 -- MUST NOT read/write ordinary module globals (`[EINS-007]`).
 function messageArrived_dispatcher(atom ptr_context, atom ptr_topicName, integer topicLen, atom ptr_client_message)
@@ -1125,7 +1125,7 @@ end function
 --
 -- Thread-safety & Paho C contract:
 -- - Callbacks execute on Paho's internal background C thread (auto-attached by
---   Threaded Euphoria). User callbacks MUST communicate state ONLY through
+--   Euphoria MT). User callbacks MUST communicate state ONLY through
 --   `chan_send()`, `thread_send()`, `shared_*`, or `mutex_*`, and MUST NOT
 --   mutate ordinary module globals.
 -- - `rid_messageArrived` MUST be `>= 0` when installing callbacks (Paho C
@@ -1153,7 +1153,7 @@ end function
 --
 -- Thread-safety & Paho C contract:
 -- - Callbacks execute on Paho's internal background C thread (auto-attached by
---   Threaded Euphoria). User callbacks MUST communicate state ONLY through
+--   Euphoria MT). User callbacks MUST communicate state ONLY through
 --   `chan_send()`, `thread_send()`, `shared_*`, or `mutex_*`, and MUST NOT
 --   mutate ordinary module globals.
 -- - `rid_messageArrived` MUST be `>= 0` when installing callbacks (Paho C

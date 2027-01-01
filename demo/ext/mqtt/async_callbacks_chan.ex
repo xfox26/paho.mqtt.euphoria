@@ -1,5 +1,5 @@
 -- Async callback demo using Layer 2 `MQTTClient_setCallbacksWithContext()`
--- and Threaded Euphoria channels (`std/thread.e`).
+-- and Euphoria MT channels (`std/thread.e`).
 --
 -- Usage:
 --   eui demo/ext/mqtt/async_callbacks_chan.ex [tcp://127.0.0.1:1883] [topic]

@@ -4,9 +4,9 @@
 
 | Mode | Layer / Entry | Paho Background Thread | Receive Mechanism |
 | :--- | :--- | :--- | :--- |
-| **Threaded / Channel-Based** | Layer 1 (`mqtt_threaded.e` / `mqtt.e`) | Yes (auto-attached by Threaded Euphoria) | `mqtt_recv(c, timeout_ms)` or `chan_select()` on `mqtt_msg_chan(c)` / `mqtt_event_chan(c)` |
+| **Threaded / Channel-Based** | Layer 1 (`mqtt_threaded.e` / `mqtt.e`) | Yes (auto-attached by Euphoria MT) | `mqtt_recv(c, timeout_ms)` or `chan_select()` on `mqtt_msg_chan(c)` / `mqtt_event_chan(c)` |
 | **Synchronous Polling** | Layer 2a (`paho_mqtt.e`, no `setCallbacks*`) | No (single-threaded) | `MQTTClient_receive(hndl, timeout_sec)` and `MQTTClient_yield()` |
-| **Raw Async Callbacks** | Layer 2b (`paho_mqtt.e`, `setCallbacks*`) | Yes (auto-attached by Threaded Euphoria) | User `on_message` / `on_delivery` / `on_lost` callbacks via `chan_send()` / `shared_*` / `mutex_*` |
+| **Raw Async Callbacks** | Layer 2b (`paho_mqtt.e`, `setCallbacks*`) | Yes (auto-attached by Euphoria MT) | User `on_message` / `on_delivery` / `on_lost` callbacks via `chan_send()` / `shared_*` / `mutex_*` |
 
 ## Thread-Safety Contract
 

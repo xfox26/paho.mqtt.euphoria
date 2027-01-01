@@ -1,7 +1,7 @@
 --**
 -- **Layer 1 — Simple / Threaded API** (`namespace mqtt_threaded`) — High-level,
 -- channel-based MQTT client built on Eclipse Paho MQTT C (`paho-mqtt3cs`) and
--- Threaded Euphoria `std/thread.e` channels.
+-- Euphoria MT `std/thread.e` channels.
 --
 -- Recommended for most applications:
 -- - No raw C structs, pointers, or polling loops.
